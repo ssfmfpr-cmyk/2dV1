@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kara Delik Kaçışı</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    font-family: 'Orbitron', monospace;
+    overflow: hidden;
+  }
+
+  #gameContainer {
+    position: relative;
+    width: 480px;
+    height: 680px;
+  }
+
+  #bgCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+  }
+
+  #gameCanvas {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    cursor: none;
+  }
+
+  #ui {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 2;
+    padding: 16px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+  }
+
+  .stat { display: flex; flex-direction: column; gap: 4px; }
+
+  .stat-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: #4af;
+    letter-spacing: 3px;
+    opacity: 0.7;
+    text-transform: uppercase;
+  }
+
+  .stat-value {
+    font-size: 22px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 12px #4af, 0 0 24px #4af;
+    letter-spacing: 2px;
+  }
+
+  #healthBar {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    right: 20px;
+    z-index: 2;
+    pointer-events: none;
+  }
+
+  .bar-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: #f44;
+    letter-spacing: 3px;
+    margin-bottom: 6px;
+    opacity: 0.8;
+  }
+
+  .bar-track {
+    height: 6px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 3px;
+    overflow: hidden;
+    border: 1px solid rgba(255,80,80,0.3);
+  }
+
+  #healthFill {
+    height: 100%;
+    background: linear-gradient(90deg, #f44, #f84);
+    border-radius: 3px;
+    transition: width 0.2s;
+    box-shadow: 0 0 8px #f44;
+    width: 100%;
+  }
+
+  .screen {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    background: radial-gradient(ellipse at center, rgba(10,5,30,0.97) 0%, rgba(0,0,0,0.99) 100%);
+  }
+
+  .screen.hidden { display: none; }
+
+  .game-title {
+    font-size: 34px;
+    font-weight: 900;
+    letter-spacing: 4px;
+    line-height: 1.1;
+    color: #fff;
+    text-shadow: 0 0 20px #8af, 0 0 60px #48f;
+    margin-bottom: 8px;
+  }
+
+  .game-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: #48f;
+    letter-spacing: 5px;
+    opacity: 0.7;
+    margin-bottom: 40px;
+  }
+
+  .instructions {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: rgba(255,255,255,0.5);
+    line-height: 2;
+    margin-bottom: 40px;
+    letter-spacing: 1px;
+  }
+
+  .instructions span { color: #4af; font-weight: bold; }
+
+  .btn {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    color: #000;
+    background: linear-gradient(135deg, #4af, #28f);
+    border: none;
+    padding: 14px 40px;
+    cursor: pointer;
+    clip-path: polygon(12px 0%, 100% 0%, calc(100% - 12px) 100%, 0% 100%);
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn:hover {
+    background: linear-gradient(135deg, #7cf, #5af);
+    transform: scale(1.05);
+    box-shadow: 0 0 30px rgba(68,170,255,0.5);
+  }
+
+  .result-score {
+    font-size: 52px;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 30px #8af;
+    margin: 20px 0 4px;
+  }
+
+  .result-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: #4af;
+    letter-spacing: 4px;
+    margin-bottom: 30px;
+    opacity: 0.7;
+  }
+
+  .result-wave {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    color: rgba(255,255,255,0.4);
+    margin-bottom: 36px;
+    letter-spacing: 2px;
+  }
+
+  #levelBadge {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 3;
+    font-size: 28px;
+    font-weight: 900;
+    color: #ff0;
+    text-shadow: 0 0 20px #ff0;
+    letter-spacing: 3px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.5s;
+  }
+
+  .star-bg {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .star-pt {
+    position: absolute;
+    width: 2px; height: 2px;
+    background: #fff;
+    border-radius: 50%;
+    animation: twinkle 3s infinite alternate;
+  }
+
+  @keyframes twinkle {
+    0% { opacity: 0.1; }
+    100% { opacity: 0.9; }
+  }
+
+  .screen > * { position: relative; z-index: 1; }
+
+  #shieldFlash {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(255,50,50,0.35) 0%, transparent 70%);
+    opacity: 0;
+    transition: opacity 0.1s;
+  }
+</style>
+</head>
+<body>
+
+<div id="gameContainer">
+  <canvas id="bgCanvas" width="480" height="680"></canvas>
+  <canvas id="gameCanvas" width="480" height="680"></canvas>
+  <div id="shieldFlash"></div>
+
+  <div id="ui">
+    <div class="stat">
+      <div class="stat-label">PUAN</div>
+      <div class="stat-value" id="scoreDisplay">0</div>
+    </div>
+    <div class="stat" style="text-align:right">
+      <div class="stat-label">DALGA</div>
+      <div class="stat-value" id="waveDisplay">1</div>
+    </div>
+  </div>
+
+  <div id="healthBar">
+    <div class="bar-label">GÖVDE BÜTÜNLÜĞÜ</div>
+    <div class="bar-track"><div id="healthFill"></div></div>
+  </div>
+
+  <div id="levelBadge"></div>
+
+  <div class="screen" id="startScreen">
+    <div class="star-bg" id="menuStars"></div>
+    <div class="game-title">KARA DELİK<br>KAÇIŞI</div>
+    <div class="game-sub">▸ HAYATTA KAL ◂</div>
+    <div class="instructions">
+      <span>FARE</span> ile gemiyi yönlendir<br>
+      Meteoritlerden ve dronlardan kaç<br>
+      Kara deliklerin çekiminden uzak dur<br>
+      <span>★</span> Güç takviyelerini topla
+    </div>
+    <button class="btn" onclick="startGame()">BAŞLAT</button>
+  </div>
+
+  <div class="screen hidden" id="gameOverScreen">
+    <div class="star-bg" id="overStars"></div>
+    <div style="font-family:'Share Tech Mono',monospace;font-size:11px;color:#f44;letter-spacing:6px;margin-bottom:16px;">— GEMİ İMHA EDİLDİ —</div>
+    <div class="result-score" id="finalScore">0</div>
+    <div class="result-label">PUAN</div>
+    <div class="result-wave" id="finalWave">Dalga 1'de son buldu</div>
+    <button class="btn" onclick="startGame()">TEKRAR DENE</button>
+  </div>
+</div>
+
+<script>
+const bgCanvas = document.getElementById('bgCanvas');
+const bgCtx = bgCanvas.getContext('2d');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const W = 480, H = 680;
+
+let state = 'menu';
+let score = 0, wave = 1, health = 100;
+let player, meteors, drones, bullets, particles, powerups, blackHoles;
+let animId, lastTime = 0;
+let mouseX = W / 2, mouseY = H / 2;
+let waveTimer = 0, waveDelay = 3000;
+let spawnTimer = 0;
+
+const bgStars = Array.from({length: 180}, () => ({
+  x: Math.random() * W,
+  y: Math.random() * H,
+  r: Math.random() * 1.5 + 0.3,
+  speed: Math.random() * 0.3 + 0.05,
+  opacity: Math.random() * 0.8 + 0.2
+}));
+
+const rnd = (a, b) => Math.random() * (b - a) + a;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function lerp(a, b, t) { return a + (b - a) * t; }
+
+function spawnParticles(x, y, color, count = 12, speed = 3) {
+  for (let i = 0; i < count; i++) {
+    const angle = rnd(0, Math.PI * 2);
+    const s = rnd(0.5, speed);
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * s,
+      vy: Math.sin(angle) * s,
+      life: 1, decay: rnd(0.02, 0.05),
+      size: rnd(2, 5), color
+    });
+  }
+}
+
+function startGame() {
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('gameOverScreen').classList.add('hidden');
+  score = 0; wave = 1; health = 100; waveTimer = 0; spawnTimer = 0;
+  player = { x: W/2, y: H - 100, r: 16, angle: -Math.PI/2, invincible: 0, shield: false, shieldTime: 0 };
+  meteors = []; drones = []; bullets = []; particles = []; powerups = []; blackHoles = [];
+  document.getElementById('healthFill').style.width = '100%';
+  document.getElementById('scoreDisplay').textContent = '0';
+  document.getElementById('waveDisplay').textContent = '1';
+  state = 'play';
+  if (animId) cancelAnimationFrame(animId);
+  lastTime = performance.now();
+  animId = requestAnimationFrame(loop);
+  spawnWave();
+}
+
+function gameOver() {
+  state = 'over';
+  document.getElementById('finalScore').textContent = score;
+  document.getElementById('finalWave').textContent = `Dalga ${wave}'de son buldu`;
+  document.getElementById('gameOverScreen').classList.remove('hidden');
+  spawnParticles(player.x, player.y, '#f84', 30, 6);
+  cancelAnimationFrame(animId);
+  animId = requestAnimationFrame(loop);
+}
+
+function spawnWave() {
+  const count = 3 + wave * 2;
+  for (let i = 0; i < count; i++) {
+    const side = Math.floor(rnd(0, 4));
+    let x, y;
+    if (side === 0) { x = rnd(0, W); y = -30; }
+    else if (side === 1) { x = W + 30; y = rnd(0, H); }
+    else if (side === 2) { x = rnd(0, W); y = H + 30; }
+    else { x = -30; y = rnd(0, H); }
+    const angle = Math.atan2(H/2 - y, W/2 - x) + rnd(-0.5, 0.5);
+    const speed = rnd(0.8, 1.5 + wave * 0.15);
+    const size = rnd(10, 22);
+    meteors.push({ x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed, r: size, rot: 0, rotSpeed: rnd(-0.05, 0.05), life: 1 });
+  }
+
+  if (wave >= 2) {
+    const dc = Math.min(wave - 1, 5);
+    for (let i = 0; i < dc; i++) {
+      const x = rnd(0, W);
+      drones.push({ x, y: -40, vx: 0, vy: rnd(0.4, 0.8), r: 12, shootTimer: rnd(60, 120), life: 3, angle: Math.PI/2 });
+    }
+  }
+
+  if (wave >= 3 && Math.random() < 0.6) {
+    blackHoles.push({
+      x: rnd(80, W - 80), y: rnd(80, H - 300),
+      r: 30, pulseTimer: 0, pullR: 120
+    });
+  }
+
+  if (wave % 2 === 0) {
+    powerups.push({
+      x: rnd(60, W - 60), y: rnd(100, H - 200),
+      type: Math.random() < 0.5 ? 'health' : 'shield',
+      pulse: 0
+    });
+  }
+}
+
+function loop(ts) {
+  const dt = Math.min(ts - lastTime, 50);
+  lastTime = ts;
+  drawBg(dt);
+  if (state === 'play') { update(dt); draw(); }
+  else if (state === 'over') { draw(); }
+  if (state !== 'menu') animId = requestAnimationFrame(loop);
+}
+
+function drawBg(dt) {
+  bgCtx.fillStyle = '#000008';
+  bgCtx.fillRect(0, 0, W, H);
+  for (const s of bgStars) {
+    s.y += s.speed;
+    if (s.y > H) { s.y = 0; s.x = Math.random() * W; }
+    bgCtx.beginPath();
+    bgCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+    bgCtx.fillStyle = `rgba(200,220,255,${s.opacity})`;
+    bgCtx.fill();
+  }
+  const t = Date.now() / 5000;
+  const grad = bgCtx.createRadialGradient(
+    W * (0.3 + 0.2 * Math.sin(t)), H * (0.3 + 0.15 * Math.cos(t * 1.3)), 0,
+    W * (0.3 + 0.2 * Math.sin(t)), H * (0.3 + 0.15 * Math.cos(t * 1.3)), 200
+  );
+  grad.addColorStop(0, 'rgba(40,20,80,0.08)');
+  grad.addColorStop(1, 'transparent');
+  bgCtx.fillStyle = grad;
+  bgCtx.fillRect(0, 0, W, H);
+}
+
+function update(dt) {
+  player.x = lerp(player.x, mouseX, 0.12);
+  player.y = lerp(player.y, mouseY, 0.12);
+  player.x = Math.max(player.r, Math.min(W - player.r, player.x));
+  player.y = Math.max(player.r, Math.min(H - player.r, player.y));
+  if (player.invincible > 0) player.invincible -= dt;
+  if (player.shieldTime > 0) { player.shieldTime -= dt; player.shield = true; }
+  else { player.shield = false; }
+
+  for (const bh of blackHoles) {
+    bh.pulseTimer += dt;
+    const d = dist(player, bh);
+    if (d < bh.pullR) {
+      const force = (1 - d / bh.pullR) * 0.6;
+      const angle = Math.atan2(bh.y - player.y, bh.x - player.x);
+      player.x += Math.cos(angle) * force * 2;
+      player.y += Math.sin(angle) * force * 2;
+    }
+    if (d < bh.r + 10 && player.invincible <= 0) takeDamage(30);
+    for (const m of meteors) {
+      const dm = dist(m, bh);
+      if (dm < bh.pullR) {
+        const f = (1 - dm / bh.pullR) * 0.3;
+        const a = Math.atan2(bh.y - m.y, bh.x - m.x);
+        m.vx += Math.cos(a) * f;
+        m.vy += Math.sin(a) * f;
+      }
+    }
+  }
+
+  meteors = meteors.filter(m => {
+    m.x += m.vx; m.y += m.vy; m.rot += m.rotSpeed;
+    if (dist(player, m) < player.r + m.r - 4 && player.invincible <= 0) {
+      takeDamage(player.shield ? 0 : 15);
+      spawnParticles(m.x, m.y, '#c84', 8);
+      return false;
+    }
+    return m.x > -60 && m.x < W+60 && m.y > -60 && m.y < H+60;
+  });
+
+  for (const d of drones) {
+    const angle = Math.atan2(player.y - d.y, player.x - d.x);
+    d.vx = lerp(d.vx, Math.cos(angle) * 1.2, 0.02);
+    d.vy = lerp(d.vy, Math.sin(angle) * 1.2, 0.02);
+    d.x += d.vx; d.y += d.vy;
+    d.angle = angle;
+    d.shootTimer -= dt;
+    if (d.shootTimer <= 0) {
+      d.shootTimer = rnd(80, 160) / (1 + wave * 0.1);
+      const ba = Math.atan2(player.y - d.y, player.x - d.x);
+      bullets.push({ x: d.x, y: d.y, vx: Math.cos(ba) * 4, vy: Math.sin(ba) * 4, r: 4, owner: 'drone' });
+    }
+    if (dist(player, d) < player.r + d.r - 2 && player.invincible <= 0) {
+      takeDamage(player.shield ? 0 : 20);
+      spawnParticles(d.x, d.y, '#0ff', 10);
+      d.life = 0;
+    }
+  }
+  drones = drones.filter(d => d.life > 0 && d.x > -80 && d.x < W+80 && d.y > -80 && d.y < H+80);
+
+  bullets = bullets.filter(b => {
+    b.x += b.vx; b.y += b.vy;
+    if (b.owner === 'drone' && dist(player, b) < player.r + b.r && player.invincible <= 0) {
+      takeDamage(player.shield ? 0 : 10);
+      spawnParticles(b.x, b.y, '#f0f', 6);
+      return false;
+    }
+    if (b.owner === 'player') {
+      let hit = false;
+      meteors = meteors.filter(m => {
+        if (dist(b, m) < b.r + m.r) {
+          spawnParticles(m.x, m.y, '#e84', 12, 4);
+          score += 10;
+          document.getElementById('scoreDisplay').textContent = score;
+          hit = true; return false;
+        }
+        return true;
+      });
+      drones = drones.filter(d => {
+        if (!hit && dist(b, d) < b.r + d.r) {
+          d.life--;
+          spawnParticles(d.x, d.y, '#0ff', 8);
+          score += 25;
+          document.getElementById('scoreDisplay').textContent = score;
+          hit = true;
+          return d.life > 0;
+        }
+        return true;
+      });
+      if (hit) return false;
+    }
+    return b.x > -20 && b.x < W+20 && b.y > -20 && b.y < H+20;
+  });
+
+  powerups = powerups.filter(p => {
+    p.pulse += 0.05;
+    if (dist(player, p) < player.r + 18) {
+      if (p.type === 'health') { health = Math.min(100, health + 30); updateHealthBar(); }
+      else { player.shieldTime = 5000; player.shield = true; }
+      spawnParticles(p.x, p.y, p.type === 'health' ? '#4f4' : '#44f', 14, 3);
+      return false;
+    }
+    return true;
+  });
+
+  particles = particles.filter(p => {
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= 0.95; p.vy *= 0.95;
+    p.life -= p.decay;
+    return p.life > 0;
+  });
+
+  waveTimer += dt;
+  if (meteors.length === 0 && drones.length === 0 && waveTimer > waveDelay) {
+    wave++;
+    score += wave * 50;
+    document.getElementById('waveDisplay').textContent = wave;
+    document.getElementById('scoreDisplay').textContent = score;
+    showWaveBadge();
+    waveTimer = 0;
+    blackHoles = [];
+    spawnWave();
+  }
+
+  spawnTimer += dt;
+  if (spawnTimer > 200) {
+    spawnTimer = 0;
+    bullets.push({ x: player.x, y: player.y - player.r - 4, vx: 0, vy: -8, r: 5, owner: 'player' });
+    if (wave >= 4) {
+      bullets.push({ x: player.x, y: player.y - player.r, vx: -2, vy: -7.5, r: 4, owner: 'player' });
+      bullets.push({ x: player.x, y: player.y - player.r, vx: 2, vy: -7.5, r: 4, owner: 'player' });
+    }
+  }
+}
+
+function takeDamage(amt) {
+  if (amt === 0 && player.shield) { spawnParticles(player.x, player.y, '#44f', 6, 2); return; }
+  health -= amt;
+  player.invincible = 800;
+  updateHealthBar();
+  flashDamage();
+  if (health <= 0) { health = 0; gameOver(); }
+}
+
+function updateHealthBar() {
+  document.getElementById('healthFill').style.width = Math.max(0, health) + '%';
+}
+
+function flashDamage() {
+  const el = document.getElementById('shieldFlash');
+  el.style.opacity = 1;
+  setTimeout(() => el.style.opacity = 0, 120);
+}
+
+function showWaveBadge() {
+  const el = document.getElementById('levelBadge');
+  el.textContent = `DALGA ${wave}`;
+  el.style.opacity = 1;
+  setTimeout(() => el.style.opacity = 0, 1200);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  const t = Date.now();
+
+  for (const bh of blackHoles) {
+    const pls = (Math.sin(t / 400) + 1) / 2;
+    const grad = ctx.createRadialGradient(bh.x, bh.y, bh.r, bh.x, bh.y, bh.pullR);
+    grad.addColorStop(0, 'rgba(60,0,80,0.3)');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(bh.x, bh.y, bh.pullR, 0, Math.PI*2); ctx.fill();
+    const cg = ctx.createRadialGradient(bh.x, bh.y, 0, bh.x, bh.y, bh.r + 10);
+    cg.addColorStop(0, '#000');
+    cg.addColorStop(0.6, 'rgba(80,0,120,0.9)');
+    cg.addColorStop(1, 'transparent');
+    ctx.fillStyle = cg;
+    ctx.beginPath(); ctx.arc(bh.x, bh.y, bh.r + 10, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = `rgba(180,80,255,${0.4 + pls * 0.4})`;
+    ctx.lineWidth = 2 + pls * 3;
+    ctx.beginPath(); ctx.arc(bh.x, bh.y, bh.r + 14 + pls * 6, 0, Math.PI*2); ctx.stroke();
+  }
+
+  for (const m of meteors) {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.rot);
+    ctx.fillStyle = '#8a6a44';
+    ctx.strokeStyle = '#c09060';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      const r = m.r * (0.7 + 0.3 * Math.sin(i * 2.3));
+      i === 0 ? ctx.moveTo(Math.cos(a)*r, Math.sin(a)*r) : ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
+  for (const d of drones) {
+    ctx.save();
+    ctx.translate(d.x, d.y);
+    ctx.rotate(d.angle);
+    ctx.fillStyle = '#0dd';
+    ctx.strokeStyle = '#0ff';
+    ctx.lineWidth = 1.5;
+    ctx.shadowColor = '#0ff';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(14, 0); ctx.lineTo(-10, -8); ctx.lineTo(-6, 0); ctx.lineTo(-10, 8);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,200,255,0.3)';
+    ctx.beginPath(); ctx.ellipse(-4, -12, 8, 4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(-4, 12, 8, 4, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  for (const b of bullets) {
+    ctx.save();
+    ctx.shadowBlur = 8;
+    if (b.owner === 'player') {
+      ctx.shadowColor = '#4af'; ctx.fillStyle = '#8df';
+      ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 2.5, Math.atan2(b.vy, b.vx) + Math.PI/2, 0, Math.PI*2); ctx.fill();
+    } else {
+      ctx.shadowColor = '#f0f'; ctx.fillStyle = '#f8f';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  for (const p of powerups) {
+    const sc = 1 + Math.sin(p.pulse) * 0.1;
+    ctx.save();
+    ctx.translate(p.x, p.y); ctx.scale(sc, sc);
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = p.type === 'health' ? '#4f4' : '#44f';
+    ctx.strokeStyle = p.type === 'health' ? '#4f4' : '#66f';
+    ctx.fillStyle = p.type === 'health' ? 'rgba(0,180,0,0.2)' : 'rgba(50,50,255,0.2)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = p.type === 'health' ? '#4f4' : '#aaf';
+    ctx.font = 'bold 16px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(p.type === 'health' ? '♥' : '⬡', 0, 1);
+    ctx.restore();
+  }
+
+  for (const p of particles) {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  const blink = player.invincible > 0 && Math.floor(t / 100) % 2 === 0;
+  if (!blink) {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+    ctx.rotate(player.angle);
+    const eg = ctx.createRadialGradient(0, 20, 0, 0, 20, 22);
+    eg.addColorStop(0, 'rgba(80,150,255,0.8)');
+    eg.addColorStop(1, 'transparent');
+    ctx.fillStyle = eg;
+    ctx.beginPath(); ctx.arc(0, 16, 22, 0, Math.PI*2); ctx.fill();
+    if (player.shield) {
+      ctx.strokeStyle = 'rgba(100,120,255,0.7)';
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#44f'; ctx.shadowBlur = 20;
+      ctx.beginPath(); ctx.arc(0, 0, player.r + 10, 0, Math.PI*2); ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    ctx.shadowColor = '#4af'; ctx.shadowBlur = 12;
+    ctx.fillStyle = '#c8e8ff'; ctx.strokeStyle = '#4af'; ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -player.r);
+    ctx.lineTo(-10, 6); ctx.lineTo(-6, 12); ctx.lineTo(0, 8); ctx.lineTo(6, 12); ctx.lineTo(10, 6);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(100,200,255,0.6)';
+    ctx.beginPath(); ctx.ellipse(0, -4, 4, 6, 0, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  for (const bh of blackHoles) {
+    const d = dist(player, bh);
+    if (d < bh.pullR * 1.2) {
+      const alpha = (1 - d / (bh.pullR * 1.2)) * 0.15;
+      ctx.fillStyle = `rgba(80,0,120,${alpha})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+}
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouseX = (e.clientX - rect.left) * (canvas.width / rect.width);
+  mouseY = (e.clientY - rect.top) * (canvas.height / rect.height);
+});
+
+canvas.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  mouseX = (e.touches[0].clientX - rect.left) * (canvas.width / rect.width);
+  mouseY = (e.touches[0].clientY - rect.top) * (canvas.height / rect.height);
+}, { passive: false });
+
+function makeMenuStars(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star-pt';
+    s.style.left = Math.random() * 100 + '%';
+    s.style.top = Math.random() * 100 + '%';
+    s.style.opacity = Math.random() * 0.8 + 0.1;
+    s.style.animationDelay = Math.random() * 3 + 's';
+    s.style.animationDuration = (2 + Math.random() * 4) + 's';
+    el.appendChild(s);
+  }
+}
+makeMenuStars('menuStars');
+makeMenuStars('overStars');
+
+(function bgLoop() {
+  drawBg(16);
+  if (state === 'menu' || state === 'over') requestAnimationFrame(bgLoop);
+})();
+</script>
+</body>
+</html>
